@@ -7,6 +7,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -56,3 +59,32 @@ jobs:
         with:
           name: calculator-release-apk
           path: app/build/outputs/apk/release/*.apk
+
+      - name: Publish APKs to GitHub Release
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p release-assets
+          cp app/build/outputs/apk/debug/app-debug.apk release-assets/Calculator-v2.0-debug.apk
+          cp app/build/outputs/apk/release/app-release-unsigned.apk release-assets/Calculator-v2.0-release-unsigned.apk
+
+          TAG="v2.0"
+          printf '%s\n' \
+            "## Neumorphic Scientific Calculator v2.0" \
+            "" \
+            "- **Installable on Android:** Download \`Calculator-v2.0-debug.apk\`" \
+            "- **R8 Minified (Unsigned):** \`Calculator-v2.0-release-unsigned.apk\`" \
+            "" \
+            "### What's New" \
+            "- Upgraded to Gradle 9.9.3, AGP 9.5.3, JDK 21, Compile SDK 37.1, Jetpack Compose BOM 2026.11.01" \
+            "- Fixed \`%\`, decimal \`.\`, \`=\`, operator switching, division-by-zero, and inset neumorphic shadow bugs" \
+            "- Added expandable Scientific Mode (\`sin\`, \`cos\`, \`tan\`, \`INV\`, \`ln\`, \`log\`, \`√\`, \`x²\`, \`xʸ\`, \`!\`, \`1/x\`, \`π\`, \`e\`, \`DEG/RAD\`), Memory (\`MC/MR/M+/M-\`), Live Preview, Tap-to-Copy, Haptics, and Persistent History" \
+            > release-notes.md
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/*.apk --clobber
+            gh release edit "$TAG" --title "Calculator v2.0" --notes-file release-notes.md
+          else
+            gh release create "$TAG" release-assets/*.apk --title "Calculator v2.0" --notes-file release-notes.md --target "${{ github.sha }}"
+          fi
