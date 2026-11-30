@@ -29,20 +29,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -73,53 +68,47 @@ fun Modifier.neumorphic(
     val offXPx = offsetX.toPx()
     val offYPx = offsetY.toPx()
 
-    val lightPaint = Paint().apply {
-        asFrameworkPaint().apply {
-            isAntiAlias = true
-            color = if (isInset) lightShadowColor.toArgb() else android.graphics.Color.TRANSPARENT
-            setShadowLayer(
-                blurPx,
-                -offXPx,
-                -offYPx,
-                (if (isInset) lightShadowColor.copy(alpha = 0.85f) else lightShadowColor).toArgb()
-            )
-        }
+    val lightPaint = android.graphics.Paint().apply {
+        isAntiAlias = true
+        color = if (isInset) lightShadowColor.toArgb() else android.graphics.Color.TRANSPARENT
+        setShadowLayer(
+            blurPx,
+            -offXPx,
+            -offYPx,
+            (if (isInset) lightShadowColor.copy(alpha = 0.85f) else lightShadowColor).toArgb()
+        )
     }
 
-    val darkPaint = Paint().apply {
-        asFrameworkPaint().apply {
-            isAntiAlias = true
-            color = if (isInset) darkShadowColor.toArgb() else android.graphics.Color.TRANSPARENT
-            setShadowLayer(
-                blurPx,
-                offXPx,
-                offYPx,
-                (if (isInset) darkShadowColor.copy(alpha = 0.65f) else darkShadowColor).toArgb()
-            )
-        }
+    val darkPaint = android.graphics.Paint().apply {
+        isAntiAlias = true
+        color = if (isInset) darkShadowColor.toArgb() else android.graphics.Color.TRANSPARENT
+        setShadowLayer(
+            blurPx,
+            offXPx,
+            offYPx,
+            (if (isInset) darkShadowColor.copy(alpha = 0.65f) else darkShadowColor).toArgb()
+        )
     }
 
     val innerClipPath = if (isInset) {
-        Path().apply {
+        android.graphics.Path().apply {
             addRoundRect(
-                RoundRect(
-                    rect = Rect(0f, 0f, size.width, size.height),
-                    cornerRadius = CornerRadius(radiusPx, radiusPx)
-                )
+                0f, 0f, size.width, size.height,
+                radiusPx, radiusPx,
+                android.graphics.Path.Direction.CW
             )
         }
     } else null
 
     val outerHollowPath = if (isInset) {
         val pad = blurPx * 3f + maxOf(offXPx, offYPx) + 8f
-        Path().apply {
-            fillType = PathFillType.EvenOdd
-            addRect(Rect(-pad, -pad, size.width + pad, size.height + pad))
+        android.graphics.Path().apply {
+            fillType = android.graphics.Path.FillType.EVEN_ODD
+            addRect(-pad, -pad, size.width + pad, size.height + pad, android.graphics.Path.Direction.CW)
             addRoundRect(
-                RoundRect(
-                    rect = Rect(0f, 0f, size.width, size.height),
-                    cornerRadius = CornerRadius(radiusPx, radiusPx)
-                )
+                0f, 0f, size.width, size.height,
+                radiusPx, radiusPx,
+                android.graphics.Path.Direction.CW
             )
         }
     } else null
@@ -127,22 +116,24 @@ fun Modifier.neumorphic(
     onDrawBehind {
         if (!isInset) {
             drawIntoCanvas { canvas ->
-                canvas.drawRoundRect(
+                val nc = canvas.nativeCanvas
+                nc.drawRoundRect(
                     0f, 0f, size.width, size.height,
                     radiusPx, radiusPx, lightPaint
                 )
-                canvas.drawRoundRect(
+                nc.drawRoundRect(
                     0f, 0f, size.width, size.height,
                     radiusPx, radiusPx, darkPaint
                 )
             }
         } else if (innerClipPath != null && outerHollowPath != null) {
             drawIntoCanvas { canvas ->
-                canvas.save()
-                canvas.clipPath(innerClipPath)
-                canvas.drawPath(outerHollowPath, darkPaint)
-                canvas.drawPath(outerHollowPath, lightPaint)
-                canvas.restore()
+                val nc = canvas.nativeCanvas
+                nc.save()
+                nc.clipPath(innerClipPath)
+                nc.drawPath(outerHollowPath, darkPaint)
+                nc.drawPath(outerHollowPath, lightPaint)
+                nc.restore()
             }
         }
     }

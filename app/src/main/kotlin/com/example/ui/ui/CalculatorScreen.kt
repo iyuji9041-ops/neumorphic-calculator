@@ -210,7 +210,7 @@ fun CalculatorApp() {
                             displayInput += "-"
                         }
                         last == '(' -> Unit
-                        last in charArrayOf('+', '-', '×', '÷', '^') -> {
+                        last != null && last in charArrayOf('+', '-', '×', '÷', '^') -> {
                             val prev = displayInput.getOrNull(displayInput.length - 2)
                             if (prev == '(' && last == '-') {
                                 Unit
@@ -553,20 +553,23 @@ fun CalculatorApp() {
                 )
 
                 // Copied feedback pill
-                AnimatedVisibility(
-                    visible = showCopiedBadge,
-                    enter = fadeIn(),
-                    exit = fadeOut(),
+                Box(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .padding(start = 20.dp, bottom = 24.dp)
                 ) {
-                    Text(
-                        text = "Copied",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = textGrayColor
-                    )
+                    AnimatedVisibility(
+                        visible = showCopiedBadge,
+                        enter = fadeIn(),
+                        exit = fadeOut()
+                    ) {
+                        Text(
+                            text = "Copied",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = textGrayColor
+                        )
+                    }
                 }
 
                 // Numbers & Live Preview aligned at the bottom-right
