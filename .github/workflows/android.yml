@@ -21,17 +21,16 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Android SDK (API 37)
-        uses: android-actions/setup-android@v3
-
       - name: Install Android SDK 37 platform & build-tools
         run: |
-          yes | sdkmanager --licenses > /dev/null 2>&1 || true
-          PLATFORM_PKG=$(sdkmanager --list | grep -oE 'platforms;android-37(\.0)?' | head -n 1)
-          BUILD_TOOLS_PKG=$(sdkmanager --list | grep -oE 'build-tools;37\.[0-9]+\.[0-9]+' | sort -V | tail -n 1)
+          SDKMGR=$(command -v sdkmanager || ls -1 "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/cmdline-tools/*/bin/sdkmanager | tail -n 1)
+          echo "Using sdkmanager: $SDKMGR"
+          yes | "$SDKMGR" --licenses > /dev/null 2>&1 || true
+          PLATFORM_PKG=$("$SDKMGR" --list | grep -oE 'platforms;android-37(\.0)?' | head -n 1)
+          BUILD_TOOLS_PKG=$("$SDKMGR" --list | grep -oE 'build-tools;37\.[0-9]+\.[0-9]+' | sort -V | tail -n 1)
           echo "Selected platform: ${PLATFORM_PKG:-platforms;android-37}"
           echo "Selected build-tools: ${BUILD_TOOLS_PKG:-build-tools;37.0.0}"
-          sdkmanager "${PLATFORM_PKG:-platforms;android-37}" "${BUILD_TOOLS_PKG:-build-tools;37.0.0}" "platform-tools"
+          "$SDKMGR" "${PLATFORM_PKG:-platforms;android-37}" "${BUILD_TOOLS_PKG:-build-tools;37.0.0}" "platform-tools"
 
       - name: Set up Gradle 9.9.3
         uses: gradle/actions/setup-gradle@v6
