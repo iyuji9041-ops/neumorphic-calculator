@@ -553,24 +553,13 @@ fun CalculatorApp() {
                 )
 
                 // Copied feedback pill
-                Box(
+                CopiedBadge(
+                    visible = showCopiedBadge,
+                    textColor = textGrayColor,
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .padding(start = 20.dp, bottom = 24.dp)
-                ) {
-                    AnimatedVisibility(
-                        visible = showCopiedBadge,
-                        enter = fadeIn(),
-                        exit = fadeOut()
-                    ) {
-                        Text(
-                            text = "Copied",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = textGrayColor
-                        )
-                    }
-                }
+                )
 
                 // Numbers & Live Preview aligned at the bottom-right
                 Column(
@@ -780,6 +769,27 @@ fun CalculatorApp() {
                 history = emptyList()
                 prefs.saveHistory(emptyList())
             }
+        )
+    }
+}
+
+@Composable
+private fun CopiedBadge(
+    visible: Boolean,
+    textColor: Color,
+    modifier: Modifier = Modifier
+) {
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(),
+        exit = fadeOut(),
+        modifier = modifier
+    ) {
+        Text(
+            text = "Copied",
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            color = textColor
         )
     }
 }
