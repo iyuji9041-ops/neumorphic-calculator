@@ -48,33 +48,76 @@ jobs:
       - name: Run unit tests & build Debug + Release APKs
         run: gradle testDebugUnitTest assembleDebug assembleRelease --no-daemon --stacktrace
 
+      - name: Sign Release APK
+        run: |
+          BUILD_TOOLS_DIR=$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/build-tools/37.* | sort -V | tail -n 1)
+          echo "Using build-tools: $BUILD_TOOLS_DIR"
+          mkdir -p release-assets
+
+          if [ -n "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.RELEASE_KEYSTORE_BASE64 }}" | base64 -d > release.p12
+            KS_PASS="${{ secrets.RELEASE_KEYSTORE_PASSWORD }}"
+            KEY_ALIAS="${{ secrets.RELEASE_KEY_ALIAS }}"
+            KEY_PASS="${{ secrets.RELEASE_KEY_PASSWORD }}"
+          else
+            KS_PASS="CalculatorRelease2026!"
+            KEY_ALIAS="calculator"
+            KEY_PASS="CalculatorRelease2026!"
+            keytool -genkeypair -v \
+              -keystore release.p12 \
+              -storetype PKCS12 \
+              -alias "$KEY_ALIAS" \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 10000 \
+              -storepass "$KS_PASS" \
+              -keypass "$KEY_PASS" \
+              -dname "CN=Calculator, OU=Mobile, O=Neumorphic, L=Unknown, S=Unknown, C=IN"
+          fi
+
+          "$BUILD_TOOLS_DIR/zipalign" -p -f 4 \
+            app/build/outputs/apk/release/app-release-unsigned.apk \
+            release-assets/app-release-aligned.apk
+
+          "$BUILD_TOOLS_DIR/apksigner" sign \
+            --ks release.p12 \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass "pass:$KS_PASS" \
+            --key-pass "pass:$KEY_PASS" \
+            --v1-signing-enabled true \
+            --v2-signing-enabled true \
+            --v3-signing-enabled true \
+            --out release-assets/Calculator-v2.0-release.apk \
+            release-assets/app-release-aligned.apk
+
+          "$BUILD_TOOLS_DIR/apksigner" verify --verbose release-assets/Calculator-v2.0-release.apk
+          rm -f release.p12 release-assets/app-release-aligned.apk
+
       - name: Upload Debug APK
         uses: actions/upload-artifact@v4
         with:
           name: calculator-debug-apk
           path: app/build/outputs/apk/debug/*.apk
 
-      - name: Upload Release APK (unsigned, R8 minified)
+      - name: Upload Signed Release APK (R8 minified)
         uses: actions/upload-artifact@v4
         with:
-          name: calculator-release-apk
-          path: app/build/outputs/apk/release/*.apk
+          name: calculator-release-signed-apk
+          path: release-assets/Calculator-v2.0-release.apk
 
       - name: Publish APKs to GitHub Release
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          mkdir -p release-assets
           cp app/build/outputs/apk/debug/app-debug.apk release-assets/Calculator-v2.0-debug.apk
-          cp app/build/outputs/apk/release/app-release-unsigned.apk release-assets/Calculator-v2.0-release-unsigned.apk
 
           TAG="v2.0"
           printf '%s\n' \
             "## Neumorphic Scientific Calculator v2.0" \
             "" \
-            "- **Installable on Android:** Download \`Calculator-v2.0-debug.apk\`" \
-            "- **R8 Minified (Unsigned):** \`Calculator-v2.0-release-unsigned.apk\`" \
+            "- **Signed Release APK (Recommended, R8 Minified):** Download \`Calculator-v2.0-release.apk\`" \
+            "- **Debug APK:** Download \`Calculator-v2.0-debug.apk\`" \
             "" \
             "### What's New" \
             "- Upgraded to Gradle 9.9.3, AGP 9.5.3, JDK 21, Compile SDK 37.1, Jetpack Compose BOM 2026.11.01" \
@@ -83,6 +126,7 @@ jobs:
             > release-notes.md
 
           if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release delete-asset "$TAG" Calculator-v2.0-release-unsigned.apk --yes || true
             gh release upload "$TAG" release-assets/*.apk --clobber
             gh release edit "$TAG" --title "Calculator v2.0" --notes-file release-notes.md
           else
